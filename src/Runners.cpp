@@ -73,6 +73,33 @@ chooseBackend(const mqss::QuantumTask &task,
               const BackendRegistry &availableBackends,
               BackendSelectionPolicy policy) {
 
+  spdlog::info(
+      "Backend selection diagnostics: task={}, preferred_qpu='{}', "
+      "n_qbits={}, circuit_type='{}', no_modify={}, restricted_count={}",
+      task.task_id(), task.preferred_qpu(), task.n_qbits(),
+      task.circuit_file_type(), task.no_modify(),
+      task.restricted_resource_names().size());
+
+  std::size_t registeredCount = 0;
+  availableBackends.forEachBackend([&](const std::string &name,
+                                       const BackendWrapper &backend) {
+    ++registeredCount;
+    const bool online = backend.isOnline();
+    const bool canRun = backend.canRun(task);
+
+    spdlog::info("Backend candidate: task={}, name='{}', online={}, canRun={}, "
+                 "qubits={}",
+                 task.task_id(), name, online, canRun, backend.getNumQubits());
+  });
+
+  spdlog::info("Task {} registered backend count: {}", task.task_id(),
+               registeredCount);
+
+  for (const auto &restricted : task.restricted_resource_names()) {
+    spdlog::info("Task {} restricted backend: '{}'", task.task_id(),
+                 restricted);
+  }
+
   // A usable preferred QPU takes precedence over the selection policy.
   if (!task.preferred_qpu().empty()) {
     if (const auto *preferred = availableBackends.find(task.preferred_qpu());
@@ -292,8 +319,15 @@ submitQuantumTask(const mqss::QuantumTask &task,
                 "Shutdown requested during task submission."});
     }
 
-    auto job = device.submitJob(
-        detail::makeJobRequest(task, circuitIndex, *format), placement);
+    auto request = detail::makeJobRequest(task, circuitIndex, *format);
+
+    spdlog::info("Submitting circuit: task={}, device='{}', circuit_index={}, "
+                 "type='{}', format={}, payload_size={}, shots={}",
+                 task.task_id(), device.deviceId(), circuitIndex,
+                 task.circuit_file_type(), static_cast<int>(request.format),
+                 request.payload.size(), request.numShots);
+
+    auto job = device.submitJob(request, placement);
     if (!job) {
       // First failure wins: the jobs already submitted for this task are
       // dropped here, never waited on.
