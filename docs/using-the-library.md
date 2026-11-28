@@ -128,9 +128,14 @@ goes through validation. Unknown wire values for `type`, `status`, and circuit f
 to their own `*_UNSPECIFIED` enumerator instead of propagating an out-of-range value, so a peer built
 against a newer protocol version degrades gracefully instead of corrupting comparisons downstream.
 
-A task's `restricted_resource_names` is an allow-list read by `BackendWrapper::canRun()`: empty means
-unrestricted, and a non-empty list means the task can run only on a backend whose name appears in it
--- checked before circuit-format admission, and enforced even against the task's own
+**Integration note:** QJR/QOffload and QRM-CI were designed with different interpretations
+of `restricted_resource_names`: a denylist and an allowlist, respectively.
+For the current integration, we adopt the existing QJR/QOffload restriction model.
+The long-term choice of restriction model remains open.
+
+A task's `restricted_resource_names` is a denylist read by `BackendWrapper::canRun()`: empty means
+unrestricted, and a non-empty list contains backend IDs on which the task is not permitted to run.
+This restriction is checked before circuit-format admission and enforced even against the task's own
 `preferred_qpu()`.
 
 ### Error handling

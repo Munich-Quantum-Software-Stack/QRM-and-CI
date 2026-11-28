@@ -144,7 +144,7 @@ deployment knob).
 
 **Why `workerDeviceId()` exists:** the worker's backend ID is used in two
 places that must agree — the daemon's `EnvOverride` and `test()`'s
-`restricted_resource_names`/`executed_qpu()` check. Both used to hardcode
+`preferred_qpu()`/`executed_qpu()` check. Both used to hardcode
 `"worker-iqm"`/`"worker-lrz"` independently; an override on one side could
 silently stop matching the other. Each provider has one shared helper
 (reads `QRMCI_SUBMITTER_QDMI_DEVICE_NAME`, falls back to `"worker-iqm"` or
@@ -205,14 +205,14 @@ groups for both providers:
 
    **Worker:**
 
-   | Variable                         | IQM value                                 | LRZ value                                    | Why                                                |
-   | -------------------------------- | ----------------------------------------- | -------------------------------------------- | -------------------------------------------------- |
-   | `QRMCI_SUBMITTER_QDMI_DEVICE_ID` | `workerDeviceId()`                        | `workerDeviceId()`                           | Must match the task's `restricted_resource_names`. |
-   | `QRMCI_COMPILER_QUEUE`           | `compiler.worker-iqm`                     | `compiler.worker-lrz`                        | Worker's own dispatch queue.                       |
-   | `QDMI_CONF`                      | `QRMCI_WORKER_IQM_QDMI_CONF`              | `QRMCI_WORKER_LRZ_QDMI_CONF`                 | QDMI driver config.                                |
-   | `QRMCI_CONFIG_FILE`              | `QRMCI_WORKER_IQM_TEST_CONFIG`            | `QRMCI_WORKER_LRZ_TEST_CONFIG`               | This worker's qrmci config.                        |
-   | Hardcoded base URL               | `IQM_BASE_URL=https://resonance.iqm.tech` | `LRZ_HOST_URL=https://portal.quantum.lrz.de` | Part of what this test _is_.                       |
-   | Device-request override          | `IQM_QC_ALIAS=iqmDeviceAlias()`           | _(none — see "Test workflow")_               | Which device to request.                           |
+   | Variable                         | IQM value                                 | LRZ value                                    | Why                                                                |
+   | -------------------------------- | ----------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------ |
+   | `QRMCI_SUBMITTER_QDMI_DEVICE_ID` | `workerDeviceId()`                        | `workerDeviceId()`                           | Must match the task's `preferred_qpu` and expected `executed_qpu`. |
+   | `QRMCI_COMPILER_QUEUE`           | `compiler.worker-iqm`                     | `compiler.worker-lrz`                        | Worker's own dispatch queue.                                       |
+   | `QDMI_CONF`                      | `QRMCI_WORKER_IQM_QDMI_CONF`              | `QRMCI_WORKER_LRZ_QDMI_CONF`                 | QDMI driver config.                                                |
+   | `QRMCI_CONFIG_FILE`              | `QRMCI_WORKER_IQM_TEST_CONFIG`            | `QRMCI_WORKER_LRZ_TEST_CONFIG`               | This worker's qrmci config.                                        |
+   | Hardcoded base URL               | `IQM_BASE_URL=https://resonance.iqm.tech` | `LRZ_HOST_URL=https://portal.quantum.lrz.de` | Part of what this test _is_.                                       |
+   | Device-request override          | `IQM_QC_ALIAS=iqmDeviceAlias()`           | _(none — see "Test workflow")_               | Which device to request.                                           |
 
 ## Config files (`.toml`)
 

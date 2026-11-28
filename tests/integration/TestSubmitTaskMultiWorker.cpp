@@ -10,8 +10,9 @@
 // (QRMCI_SUBMITTER_QDMI_DEVICE_ID / QRMCI_COMPILER_QUEUE), so the selector
 // must send a task it assigns to worker-b to worker-b's own queue rather
 // than a queue every worker shares.
-// Each task is restricted (QuantumTask::restricted_resource_names) to the
-// one worker ID it must land on, and the assertion that actually catches a
+// Each task excludes all other test workers via
+// QuantumTask::restricted_resource_names, leaving only the intended worker
+// eligible. The assertion that actually catches a
 // wrong-worker delivery is on the result's executed_qpu, not merely on
 // execution_status: a task the wrong worker picked up and compiled for
 // itself would still come back successful, just with the wrong
@@ -31,14 +32,20 @@
 
 namespace {
 
-mqss::QuantumTask makeTaskRestrictedTo(const std::string &workerId) {
+mqss::QuantumTask
+makeTaskRestrictedTo(const std::string &workerId,
+                     const std::vector<std::string> &workerIds) {
   mqss::QuantumTask qtask;
   qtask.set_task_id(mqss::qrmci::test::uniqueTaskId());
   qtask.add_circuit_files(mqss::qrmci::test::sampleQuakeCircuit());
   qtask.set_circuit_file_type(std::string("quake"));
   qtask.set_n_shots(100);
   qtask.set_optimisation_level(1);
-  qtask.add_restricted_resource_names(workerId);
+  for (const auto &otherWorkerId : workerIds) {
+    if (otherWorkerId != workerId) {
+      qtask.add_restricted_resource_names(otherWorkerId);
+    }
+  }
   qtask.set_no_modify(false);
   qtask.set_result_destination("tester.tasks.queue.multiworker." + workerId);
   return qtask;
@@ -61,7 +68,7 @@ TEST_F(SubmitTaskMultiWorkerTest, RoutesEachRestrictedTaskToItsOwnWorker) {
   std::vector<mqss::QuantumTask> tasks;
   tasks.reserve(workerIds.size());
   for (const auto &workerId : workerIds) {
-    tasks.push_back(makeTaskRestrictedTo(workerId));
+    tasks.push_back(makeTaskRestrictedTo(workerId, workerIds));
   }
 
   mqss::qrmci::CommunicationHandler communicationHandler(

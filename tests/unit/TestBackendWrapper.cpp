@@ -407,20 +407,20 @@ TEST_F(BackendWrapperCanRunTest, EmptyRestrictionListIsUnrestricted) {
   EXPECT_TRUE(backend.canRun(task));
 }
 
-TEST_F(BackendWrapperCanRunTest, NameInRestrictionListCanRun) {
+TEST_F(BackendWrapperCanRunTest, NameInRestrictionListCannotRun) {
   auto task = makeTask("OPENQASM 3.0;", 5, "qasm3");
   task.set_no_modify(true);
   task.add_restricted_resource_names("alpha");
   task.add_restricted_resource_names("beta");
-  EXPECT_TRUE(backend.canRun(task));
+  EXPECT_FALSE(backend.canRun(task));
 }
 
-TEST_F(BackendWrapperCanRunTest, NameOutsideRestrictionListCannotRun) {
+TEST_F(BackendWrapperCanRunTest, NameOutsideRestrictionListCanRun) {
   auto task = makeTask("OPENQASM 3.0;", 5, "qasm3");
   task.set_no_modify(true);
   task.add_restricted_resource_names("beta");
   task.add_restricted_resource_names("gamma");
-  EXPECT_FALSE(backend.canRun(task));
+  EXPECT_TRUE(backend.canRun(task));
 }
 
 // ===========================================================================

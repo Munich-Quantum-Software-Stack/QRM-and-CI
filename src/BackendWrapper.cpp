@@ -158,12 +158,16 @@ bool BackendWrapper::canRun(const mqss::QuantumTask &task) const {
       static_cast<std::uint32_t>(task.n_qbits()) > numQubits) {
     return false;
   }
-  // An empty list means unrestricted; a non-empty one is an allow-list of
-  // backend IDs the task may run on, checked before format admission so a
-  // restricted task never runs on a backend it merely happens to be
-  // compatible with.
-  if (!task.restricted_resource_names().empty() &&
-      !std::ranges::contains(task.restricted_resource_names(), name)) {
+  // Integration note:
+  // QJR/QOffload and QRM-CI were designed with different interpretations
+  // of restricted_resource_names: a denylist and an allowlist, respectively.
+  // For the current integration, we adopt the existing QJR/QOffload
+  // restriction model. The long-term choice of restriction model remains
+  // open.
+  //
+  // An empty list means unrestricted. A non-empty list contains
+  // backend IDs on which the task is not permitted to run.
+  if (std::ranges::contains(task.restricted_resource_names(), name)) {
     return false;
   }
   return canPrepareTaskForBackend(task, supportedCircuitFormats);
