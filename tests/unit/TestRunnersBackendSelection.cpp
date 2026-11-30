@@ -154,9 +154,9 @@ TEST_F(ChooseBackendTest, NoPreferredBackendAndNoCompatibleBackendFails) {
   EXPECT_EQ(result.error().kind, mqss::qrmci::Error::Kind::NoBackendAvailable);
 }
 
-TEST_F(ChooseBackendTest, RestrictedTaskSkipsBackendsOutsideItsAllowList) {
+TEST_F(ChooseBackendTest, RestrictedTaskSkipsDeniedBackends) {
   auto task = directTask();
-  task.add_restricted_resource_names("beta");
+  task.add_restricted_resource_names("alpha");
   auto result = mqss::qrmci::chooseBackend(task, backends);
   ASSERT_TRUE(result.has_value());
   EXPECT_EQ(*result, "beta");
@@ -164,21 +164,30 @@ TEST_F(ChooseBackendTest, RestrictedTaskSkipsBackendsOutsideItsAllowList) {
 
 TEST_F(ChooseBackendTest, RestrictedTaskWithNoAllowedBackendFails) {
   auto task = directTask();
-  task.add_restricted_resource_names("does-not-exist");
+  task.add_restricted_resource_names("alpha");
+  task.add_restricted_resource_names("beta");
   auto result = mqss::qrmci::chooseBackend(task, backends);
   EXPECT_FALSE(result.has_value());
   EXPECT_EQ(result.error().kind, mqss::qrmci::Error::Kind::NoBackendAvailable);
 }
 
-TEST_F(ChooseBackendTest, PreferredBackendOutsideAllowListFallsBack) {
+TEST_F(ChooseBackendTest, RestrictedPreferredBackendFallsBack) {
   // "alpha" would otherwise win as the preferred QPU, but the task's
-  // allow-list excludes it, so selection must fall through to "beta".
+  // denylist excludes it, so selection must fall through to "beta".
   auto task = directTask();
   task.set_preferred_qpu("alpha");
-  task.add_restricted_resource_names("beta");
+  task.add_restricted_resource_names("alpha");
   auto result = mqss::qrmci::chooseBackend(task, backends);
   ASSERT_TRUE(result.has_value());
   EXPECT_EQ(*result, "beta");
+}
+
+TEST_F(ChooseBackendTest, UnknownRestrictedBackendDoesNotPreventSelection) {
+  auto task = directTask();
+  task.add_restricted_resource_names("does-not-exist");
+  auto result = mqss::qrmci::chooseBackend(task, backends);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(*result, "alpha");
 }
 
 TEST_F(ChooseBackendTest, DoesNotWriteThroughTheTask) {

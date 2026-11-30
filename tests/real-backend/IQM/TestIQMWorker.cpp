@@ -5,17 +5,10 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-// Exercises routing across two distributed workers rather than one: each
-// worker advertises a distinct backend ID and dispatch queue
-// (QRMCI_SUBMITTER_QDMI_DEVICE_ID / QRMCI_COMPILER_QUEUE), so the selector
-// must send a task it assigns to worker-iqm to worker-iqm's own queue rather
-// than a queue every worker shares.
-// Each task is restricted (QuantumTask::restricted_resource_names) to the
-// one worker ID it must land on, and the assertion that actually catches a
-// wrong-worker delivery is on the result's executed_qpu, not merely on
-// execution_status: a task the wrong worker picked up and compiled for
-// itself would still come back successful, just with the wrong
-// executed_qpu.
+// Exercises execution through a distributed worker connected to a real
+// IQM backend. Each task specifies the worker's advertised backend ID
+// via preferred_qpu. The result is checked for successful execution
+// and for the expected executed_qpu.
 
 #include "DaemonProcess.h"
 #include "IntegrationTestHelpers.h"
@@ -34,7 +27,7 @@ namespace {
 
 // Single source of truth for the worker-iqm backend's advertised ID, shared
 // between the EnvOverride handed to the spawned worker daemon (main()) and
-// the task's own restricted_resource_names/executed_qpu check (test()) --
+// the task's own preferred_qpu/executed_qpu check (test()) --
 // both must agree on this value, or a task would be sent to (and reported
 // as executed by) a different ID than the one test() checks for.
 std::string workerDeviceId() {
@@ -47,14 +40,14 @@ std::string iqmDeviceAlias() {
   return (env != nullptr && *env != '\0') ? env : "";
 }
 
-mqss::QuantumTask makeTaskRestrictedTo(const std::string &workerId) {
+mqss::QuantumTask makeTaskForWorker(const std::string &workerId) {
   mqss::QuantumTask qtask;
   qtask.set_task_id(mqss::qrmci::test::uniqueTaskId());
   qtask.add_circuit_files(mqss::qrmci::test::readCircuitFixture("bell.quake"));
   qtask.set_circuit_file_type(std::string("quake"));
   qtask.set_n_shots(100);
   qtask.set_optimisation_level(1);
-  qtask.add_restricted_resource_names(workerId);
+  qtask.set_preferred_qpu(workerId);
   qtask.set_no_modify(false);
   qtask.set_result_destination("tester.tasks.queue.multiworker." + workerId);
   return qtask;
@@ -72,7 +65,7 @@ static std::expected<int, mqss::qrmci::Error> test() {
   std::unordered_map<std::string, mqss::QuantumTask> tasks;
   tasks.reserve(workerIds.size());
   for (const auto &workerId : workerIds) {
-    tasks[workerId] = makeTaskRestrictedTo(workerId);
+    tasks[workerId] = makeTaskForWorker(workerId);
   }
 
   mqss::qrmci::CommunicationHandler communicationHandler(
