@@ -77,16 +77,20 @@ logger = "mqss::Submitter"
 # exists before loading it and does not search the library path, so a bare
 # library stem will not be found. The driver's QDMI version is detected from
 # the driver itself and needs no declaration here.
-qdmiDriver = "/usr/local/lib/qrmci/libqdmi_example_driver.so"
-qdmiDeviceName = "C++ Device with 5 qubits"
+# Device-specific worker images provide their own driver.
+# Override only when supplying an alternative driver.
+# qdmiDriver = "/usr/local/lib/qrmci/libqdmi_example_driver.so"
+# Set the actual QDMI device display name.
+qdmiDeviceName = ""
 # The client-facing backend ID: the registry key this worker's status is
 # published under, and what QuantumTask's preferred_qpu/restricted_resource_names
 # and QuantumResult's executed_qpu actually match against -- not
 # qdmiDeviceName above, which is only the QDMI device's own display name.
 # Must be unique across workers sharing one selector; see [compiler].queue.
-qdmiDeviceId = "cxxdevice5q"
+qdmiDeviceId = ""
 # Prefer QRMCI_SUBMITTER_QDMI_CLIENT_TOKEN at deploy time over a token here.
-qdmiClientToken = "token"
+# Supply the client token through the runtime environment.
+# qdmiClientToken = ""
 # How long (seconds) to wait for each submitted job to reach a final state.
 # Zero waits indefinitely.
 jobWaitTimeout = 0

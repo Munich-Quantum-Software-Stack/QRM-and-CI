@@ -58,7 +58,7 @@ ENV LLVM_DIR=/opt/deps/llvm/lib/cmake/llvm \
 
 ENV CCACHE_DIR=/root/.cache/ccache
 # --- QRM&CI and dependencies build -----------------------------------------
-# github_token is an optional BuildKit secret (see Makefile/docker-bake.hcl): when
+# github_token is an optional BuildKit secret (see scripts/build.py and docker-bake.hcl): when
 # provided, it authenticates the FetchContent git clones (e.g. MQSS-Submitter) over
 # HTTPS via a per-process git config override -- never written to disk, so it
 # never lands in an image layer. Without the secret the clones fall back to
@@ -182,6 +182,13 @@ USER ${USERNAME}
 WORKDIR ${HOME}
 
 ENTRYPOINT ["/usr/local/bin/qrmcid-distributed-selector"]
+
+# --- Versioned selector image -----------------------------------------
+FROM runtime-selector AS runtime-selector-versioned
+
+COPY --from=build-metadata --chmod=0444 \
+    /build-info.json /usr/local/share/qrmci/build-info.json
+
 
 # ==========================================
 # STAGE 2b: Worker runtime

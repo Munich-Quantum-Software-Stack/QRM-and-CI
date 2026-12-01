@@ -3,19 +3,16 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-# Compose file for the distributed qrmcid-distributed-selector and
-# qrmcid-distributed-worker daemons. Builds both images from the shared
-# ./Dockerfile (different build targets) and runs them against an external
-# RabbitMQ broker; this file does not bundle a broker service, so set
-# QRMCI_AMQP_HOST in .env to a reachable one. Both services load the same
-# .env file since their [common] connection and queue names must match
-# (they share one broker).
+# Local execution example for a distributed selector and device-specific
+# worker. Images must be built separately using scripts/build.py.
+# Both services connect to an external RabbitMQ broker.
 #
 # Usage:
+#   Build the required images from the repository root.
 #   cd apps/distributed
-#   cp .env.example .env    # edit values for your deployment
+#   cp .env.example .env    # configure images and runtime settings
 #   mkdir -p ./logs/selector ./logs/worker && sudo chown -R 1001:1001 ./logs
-#   docker compose up --build
+#   docker compose up --no-build
 #
 # Both daemons run as the unprivileged 1001:1001 (qrmci) user baked into the
 # image; the mkdir/chown above must match that UID/GID, since a host bind
@@ -33,13 +30,7 @@
 
 services:
   qrmcid-distributed-selector:
-    build:
-      context: ../..
-      dockerfile: apps/distributed/Dockerfile
-      target: runtime-selector
-      secrets:
-        - github_token
-    image: qrmcid-distributed-selector:${IMAGE_TAG:-local}
+    image: "${SELECTOR_IMAGE:?Set SELECTOR_IMAGE}"
     container_name: qrmcid-distributed-selector
     restart: unless-stopped
     env_file:
@@ -49,13 +40,7 @@ services:
       # - ./config/qrmci-distributed-selector.toml:/home/qrmci/config/qrmci.toml:ro
 
   qrmcid-distributed-worker:
-    build:
-      context: ../..
-      dockerfile: apps/distributed/Dockerfile
-      target: runtime-worker
-      secrets:
-        - github_token
-    image: qrmcid-distributed-worker:${IMAGE_TAG:-local}
+    image: "${WORKER_IMAGE:?Set WORKER_IMAGE}"
     container_name: qrmcid-distributed-worker
     restart: unless-stopped
     env_file:
@@ -71,13 +56,7 @@ services:
   # different queue. For example:
   #
   # qrmcid-distributed-worker-b:
-  #   build:
-  #     context: ../..
-  #     dockerfile: apps/distributed/Dockerfile
-  #     target: runtime-worker
-  #     secrets:
-  #       - github_token
-  #   image: qrmcid-distributed-worker:${IMAGE_TAG:-local}
+  #   image: "${WORKER_B_IMAGE:?Set WORKER_B_IMAGE}"
   #   container_name: qrmcid-distributed-worker-b
   #   restart: unless-stopped
   #   env_file:
@@ -87,11 +66,3 @@ services:
   #     QRMCI_COMPILER_QUEUE: compiler.worker-b
   #   volumes:
   #     - ./logs/worker-b:/home/qrmci/logs
-
-secrets:
-  # Optional BuildKit secret consumed by the Dockerfile's builder stage to
-  # authenticate FetchContent git clones over HTTPS (e.g. MQSS-Submitter).
-  # An unset GITHUB_TOKEN falls back to unauthenticated HTTPS, matching
-  # `make docker-build-distributed` without GITHUB_TOKEN=... set.
-  github_token:
-    environment: GITHUB_TOKEN

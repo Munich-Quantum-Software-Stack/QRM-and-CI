@@ -60,3 +60,9 @@ RUN set -eu; \
 ENV QRMCI_SUBMITTER_QDMI_DRIVER=/usr/local/lib/qrmci/libqdmi_example_driver.so
 
 USER qrmci
+
+# --- Versioned PLANQC worker image ------------------------------------
+FROM runtime-worker-planqc AS runtime-worker-planqc-versioned
+
+COPY --from=build-metadata --chmod=0444 \
+    /build-info.json /usr/local/share/qrmci/build-info.json

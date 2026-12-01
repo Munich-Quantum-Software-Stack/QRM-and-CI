@@ -11,10 +11,6 @@ variable "IMAGE_NAME_DISTRIBUTED_SELECTOR" {
   default = "qrmci-distributed-selector"
 }
 
-variable "IMAGE_NAME_DISTRIBUTED_WORKER" {
-  default = "qrmci-distributed-worker"
-}
-
 variable "IMAGE_TAG_DISTRIBUTED" {
   default = "latest"
 }
@@ -28,7 +24,7 @@ variable "GITHUB_TOKEN" {
 }
 
 group "default" {
-  targets = ["selector", "worker"]
+  targets = ["selector"]
 }
 
 target "_common" {
@@ -43,8 +39,8 @@ target "selector" {
   tags     = ["${IMAGE_NAME_DISTRIBUTED_SELECTOR}:${IMAGE_TAG_DISTRIBUTED}"]
 }
 
-target "worker" {
+# Internal base image for device-specific workers.
+target "_worker-base" {
   inherits = ["_common"]
   target   = "runtime-worker"
-  tags     = ["${IMAGE_NAME_DISTRIBUTED_WORKER}:${IMAGE_TAG_DISTRIBUTED}"]
 }

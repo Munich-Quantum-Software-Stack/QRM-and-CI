@@ -52,31 +52,43 @@ build environment. The first configure is correspondingly long.
 
 There are two ways to build:
 
-1. **Path A** - build the container images from `apps/standalone/Dockerfile` and
-   `apps/distributed/Dockerfile`.
+1. **Path A** - build the standalone image using the Makefile or distributed
+   component images using the Python build CLI.
 2. **Path B** - build from source in a local environment that provides the toolchain and the system
    packages.
 
 ## Path A: run the container images
 
-No prebuilt QRM&CI images are published, so build the images from this repository first. The
-`Makefile` provides a build target for each image:
+Build the required images from the repository root.
+
+The standalone daemon uses the Makefile. Distributed components use the
+Python build CLI and have independently versioned images.
 
 ```bash
-# To build Docker image with the standalone daemon
+# Standalone
 make docker-build-standalone
-# To build Docker images for both selector and worker
-make docker-build-distributed
-# To build Docker image for selector only
-make docker-build-distributed-selector
-# To build Docker image for worker only
-make docker-build-distributed-worker
+
+# List available distributed components
+python3 scripts/build.py list
+
+# Build the selector and PLANQC worker
+python3 scripts/build.py build selector
+python3 scripts/build.py build worker-planqc
+
+# Alternatively, build all available distributed components
+python3 scripts/build.py build --all
 ```
+
+Choose either individual component builds or the build-all operation.
+The build CLI refuses to overwrite existing versioned artifacts.
+
+For authentication, versioning, and artifact metadata, see the
+[Development Guide](development-guide.md).
 
 ### Run the daemons
 
-The containers below need a reachable RabbitMQ broker. The `Makefile` defines one run target per
-shipped image:
+The containers need a reachable RabbitMQ broker and appropriate runtime
+configuration.
 
 #### Standalone
 
@@ -84,35 +96,61 @@ shipped image:
 make docker-run-standalone
 ```
 
-#### Distributed
+This convenience target starts the standalone image without mounting a
+configuration file or supplying runtime environment overrides.
 
-Start the selector and the workers as separate containers:
-
-```bash
-make docker-run-distributed-selector
-make docker-run-distributed-worker
-```
-
-Each `docker-run-*` target is a convenience wrapper around `docker run --rm -it <image>:<tag>` for an
-image that already exists locally. None of them mounts a config file or passes environment overrides,
-so the container starts on the compiled-in defaults (see "Selected defaults" below) —
-which is almost never what you want. For a real deployment, run `docker run` yourself with
-`-e QRMCI_CONFIG_FILE=...` and a mounted config file, or with the individual `QRMCI_*` overrides.
-
-For a self-contained local deployment, use the `docker-compose.yaml` files
-instead: `apps/standalone/docker-compose.yaml` builds and runs
-`qrmcid-standalone`, and `apps/distributed/docker-compose.yaml` builds and
-runs the selector and worker together. Both load every `QRMCI_*` variable
-from a companion `.env` file (copy `.env.example` next to it and edit it):
+For a configured local standalone deployment:
 
 ```bash
-cd apps/standalone   # or apps/distributed
+cd apps/standalone
 cp .env.example .env
+# Edit .env for the intended runtime environment.
 docker compose up --build
 ```
 
-Neither compose file bundles a RabbitMQ broker — set `QRMCI_AMQP_HOST` in
-`.env` to a reachable one, same as the `-e` overrides above.
+#### Distributed
+
+Distributed components are built separately from their runtime
+configuration. The local Compose example consumes previously built
+images rather than building them.
+
+Inspect the build metadata under `dist/artifacts/` to obtain the exact
+image references from the corresponding `image-info.json` files.
+
+```bash
+cd apps/distributed
+cp .env.example .env
+```
+
+Edit `.env` to provide:
+
+- `SELECTOR_IMAGE`: the complete versioned selector image reference.
+- `WORKER_IMAGE`: the complete versioned device-specific worker image
+  reference.
+- RabbitMQ connection settings and queue names.
+- The worker's QDMI device display name and client-facing device ID.
+- The credentials required to access the device.
+
+Device-specific worker images include their QDMI driver, device library,
+and static device configuration. Override the driver path only when
+intentionally supplying an alternative driver.
+
+Prepare the log directories and start the containers:
+
+```bash
+mkdir -p ./logs/selector ./logs/worker
+sudo chown -R 1001:1001 ./logs
+
+docker compose config --images
+docker compose up --no-build
+```
+
+The local Compose example does not bundle a RabbitMQ broker.
+Set `QRMCI_AMQP_HOST` to a broker reachable from both containers.
+
+To run additional workers, extend the Compose configuration with
+separate image references, device identities, dispatch queues, and
+device-specific runtime settings.
 
 ## Path B: build from source
 
@@ -262,7 +300,7 @@ driver's version is detected from the driver itself.
 
 The compiled-in defaults are development values, not deployment values. If you do not override them:
 
-- RabbitMQ host `127.0.0.1`, port `5672`, vhost `/` (the three production Dockerfiles set
+- RabbitMQ host `127.0.0.1`, port `5672`, vhost `/` (the container runtime definitions set
   `QRMCI_AMQP_HOST=localhost` explicitly as their compiled-in image default; `localhost` always
   means the current container's own loopback address, on every Docker installation, not just
   Docker Desktop — it only works if a broker runs inside that same container.
@@ -279,11 +317,19 @@ The compiled-in defaults are development values, not deployment values. If you d
   [the device boundary section](using-the-library.md)), device `C++ Device with 5 qubits`, client
   token `token`
 
-Two of those defaults matter most. The credentials are RabbitMQ's stock `guest`/`guest`, and the QDMI
-target is the _example_ driver — so an unconfigured daemon starts happily against an example device
-rather than refusing to start. The name of the default results queue, `test.results.queue`, is a fair
-summary of the whole set. Override at minimum the connection settings, the credentials, the QDMI
-driver/device, and the queue names before any real deployment.
+These compiled-in defaults are intended for development. In particular,
+the default device name and client token refer to the example-device
+configuration.
+
+Device-specific distributed worker images instead provide their own QDMI
+driver and device library. Their driver path may retain the historical
+`libqdmi_example_driver.so` name for compatibility, but this does not imply
+that the example driver or CXX device is installed.
+
+Configure the actual device display name, device ID, credentials,
+RabbitMQ connection, and queue names before starting a distributed
+worker. An unconfigured worker is not expected to open a real device
+successfully.
 
 ## Confirm the daemon started
 

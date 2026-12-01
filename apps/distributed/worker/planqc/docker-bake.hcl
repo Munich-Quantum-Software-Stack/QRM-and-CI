@@ -38,7 +38,7 @@ target "worker-planqc" {
   target     = "runtime-worker-planqc"
 
   contexts = {
-    worker-base = "target:worker"
+    worker-base = "target:_worker-base"
     qdmi-driver = "target:_planqc-qdmi-driver"
   }
 

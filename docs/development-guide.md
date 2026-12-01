@@ -275,50 +275,111 @@ unlisted page will otherwise break `develop` after the merge.
 
 ## Container image internals
 
-The standalone and distributed images are built from separate multi-stage Dockerfiles:
+### Build architecture
 
-- `apps/standalone/Dockerfile` builds `qrmcid-standalone` in a `builder` stage, then copies the
-  binary, `qrmci`, and its runtime libraries into a `runtime` stage
-- `apps/distributed/Dockerfile` uses one shared `builder` stage, then emits `runtime-selector` and
-  `runtime-worker` stages for the two distributed binaries
+The standalone and distributed images use separate build mechanisms.
 
-Build targets from the repository root:
+- `apps/standalone/Dockerfile` builds the standalone daemon.
+- `apps/distributed/Dockerfile` provides the common build environment,
+  selector runtime, device-independent worker runtime, and parameterized
+  QDMI driver build.
+- `apps/distributed/worker/<device>/` contains the device-specific Dockerfile
+  and Bake definition for each supported worker.
+
+Device-specific worker images extend the common worker runtime with the
+appropriate QDMI driver, device library, runtime dependencies, and device
+configuration. The common worker runtime is an internal build target,
+not a deployable worker image.
+
+Docker Buildx Bake coordinates the underlying build targets and allows
+components to reuse common build stages.
+
+### Build interface
+
+Run the following commands from the repository root:
 
 ```bash
+# Standalone
 make docker-build-standalone
-make docker-build-distributed
-make docker-build-distributed-selector
-make docker-build-distributed-worker
+
+# List available distributed components
+python3 scripts/build.py list
+
+# Inspect component build inputs and version
+python3 scripts/build.py info selector
+
+# Build individual distributed components
+python3 scripts/build.py build selector
+python3 scripts/build.py build worker-planqc
+
+# Alternatively, build all available distributed components
+python3 scripts/build.py build --all
 ```
 
-The distributed images go through `apps/distributed/docker-bake.hcl` rather than a plain
-`docker build`, because the two runtime stages share one builder stage: the `selector` and `worker`
-bake targets select the `runtime-selector` and `runtime-worker` stages of the same Dockerfile, and
-the default bake group builds both. The bake file reads `DOCKERFILE_DISTRIBUTED`,
-`IMAGE_NAME_DISTRIBUTED_SELECTOR`, `IMAGE_NAME_DISTRIBUTED_WORKER`, and `IMAGE_TAG_DISTRIBUTED` from
-the environment, which is why the `Makefile` exports the variables it overrides.
+Choose either individual component builds or the build-all operation.
 
-Image tags are not hardcoded. `IMAGE_TAG_STANDALONE` and `IMAGE_TAG_DISTRIBUTED` are extracted in the
-`Makefile` from the `project(... VERSION x.y.z ...)` line of the matching `apps/*/CMakeLists.txt`, so
-bumping an app's project version changes the tag the `docker-run-*` targets look for — rebuild the
-image before running it.
+The distributed build CLI discovers device-specific workers from their
+Bake definitions. Python 3 and Docker with Buildx are required.
 
-Each Dockerfile's `builder` stage runs the same `cmake` configure that pulls the private
-Munich-Quantum-Software-Stack dependencies (see `cmake/DependenciesVersion.cmake`) via FetchContent
-over HTTPS. Unlike the development container described above, which forwards your host SSH agent,
-these image builds run without any ambient credential, so the clone fails unless you pass one in.
-Set `GITHUB_TOKEN` to a token with read access to those repositories and the `Makefile` forwards it
-as a BuildKit secret (`--secret id=github_token,env=GITHUB_TOKEN`); the builder stage only uses it
-to authenticate that one `git clone`/`cmake` invocation, never writing it to disk, so it can't end
-up in an image layer:
+### Versioning and provenance
+
+Each distributed component has an independently calculated build
+fingerprint derived from its relevant source files, declared dependencies,
+and effective build parameters.
+
+Image tags have the following forms:
+
+- `<version>-<fingerprint>` for clean, tagged releases.
+- `<version>-dev-<fingerprint>` for development builds.
+
+The fingerprint suffix contains the first 12 hexadecimal characters of
+the full SHA-256 build fingerprint.
+
+Device-specific build changes do not affect unrelated component
+fingerprints. Changes to common build inputs affect all dependent
+components.
+
+The source revision and dirty working-tree status are recorded separately
+from the build fingerprint.
+
+Each versioned image contains OCI provenance labels and a metadata file at
+`/usr/local/share/qrmci/build-info.json`.
+
+The build CLI also records external artifact metadata under:
+
+```text
+dist/artifacts/<component>/<image-tag>/
+    build-info.json
+    image-info.json
+```
+
+`build-info.json` records build inputs and source provenance.
+`image-info.json` records the actual image identity and platform information,
+together with the checksum of the build metadata.
+
+Existing versioned images and artifact metadata are not overwritten.
+Build fingerprints identify declared build inputs; they do not guarantee
+bit-for-bit reproducible image contents.
+
+### Build authentication
+
+Builds require access to the repositories containing their dependencies.
+Set `GITHUB_TOKEN` to a token with the necessary read permissions.
 
 ```bash
-GITHUB_TOKEN=<token> make docker-build-standalone
-GITHUB_TOKEN=<token> make docker-build-distributed
+read -rsp "GitHub token: " GITHUB_TOKEN
+echo
+export GITHUB_TOKEN
+
+python3 scripts/build.py build --all
 ```
 
-Omitting `GITHUB_TOKEN` reproduces the original failure: `fatal: could not read Username for
-'https://github.com': No such device or address`.
+The standalone Makefile and distributed Bake definitions forward the token
+as a BuildKit secret. It is used for authenticated dependency retrieval
+and is not intended to be stored in image layers or build metadata.
+
+Device-specific builds may require access to additional repositories,
+including repositories containing prebuilt device libraries.
 
 ## Contributor guidelines
 
