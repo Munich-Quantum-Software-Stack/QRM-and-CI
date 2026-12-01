@@ -72,6 +72,7 @@ RUN --mount=type=secret,id=github_token \
     cmake -S /workspace/src -B /workspace/build -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_QDMI_EXAMPLES=ON \
+    -DMQSS_SUBMITTER_BUILD_DRIVER=ON \
     -DCMAKE_C_COMPILER_LAUNCHER=ccache \
     -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
     && cmake --build /workspace/build --target qrmcid-distributed-selector --parallel $(nproc) \
@@ -79,6 +80,31 @@ RUN --mount=type=secret,id=github_token \
     && cmake --build /workspace/build --target mqss-opt            --parallel $(nproc) \
     && cmake --build /workspace/build --target qdmi_example_driver --parallel $(nproc) \
     && cmake --build /workspace/build --target cxx-qdmi-device     --parallel $(nproc)
+
+# ==========================================
+# QDMI driver build (selected by worker)
+# ==========================================
+FROM builder AS qdmi-driver
+
+ARG QDMI_VERSION
+
+RUN --mount=type=bind,source=.,target=/workspace/src,rw=false \
+    --mount=type=cache,target=/root/.cache/ccache,sharing=locked \
+    set -eu; \
+    test -n "${QDMI_VERSION}"; \
+    driver_target="mqss_qdmi_driver_v$(echo "${QDMI_VERSION}" | tr '.' '_')"; \
+    cmake --build /workspace/build \
+        --target "${driver_target}" --parallel "$(nproc)"; \
+    driver_lib="$(find /workspace/build -type f \
+        -name "lib${driver_target}.so")"; \
+    test -f "${driver_lib}"; \
+    mkdir -p /artifacts/qdmi-driver; \
+    install -m 755 "${driver_lib}" /artifacts/qdmi-driver/
+
+# --- QDMI driver artifact export --------------------------------------
+FROM scratch AS qdmi-driver-artifact
+
+COPY --from=qdmi-driver /artifacts/qdmi-driver/ /
 
 # ==========================================
 # STAGE 2a: Selector runtime
