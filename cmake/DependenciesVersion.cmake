@@ -4,12 +4,12 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Central place for FetchContent revisions used across cmake/ and external/*.
-# MQSSIntegrationDeploymentFramework intentionally tracks a development branch
-# (active co-development); the rest are pinned to reviewed tags.
+# Prefer released version tags. Use commit hashes when a required change
+# has not yet been released.
 
 set(QRMCI_MQSS_SCHEDULER_GIT_TAG
-    "mc/sscheduler"
-    CACHE STRING "MQSS-Scheduler revision (tracks branch by design)")
+    "v0.1.0"
+    CACHE STRING "MQSS-Scheduler revision")
 set(QRMCI_MQSS_SCHEDULER_REPOSITORY
     "https://github.com/Munich-Quantum-Software-Stack/MQSS-Scheduler.git"
     CACHE STRING "Upstream MQSS-Scheduler repository")
@@ -22,11 +22,8 @@ set(QRMCI_MQSSCI_GIT_TAG
     "v2.3.3"
     CACHE STRING "MQSS-Quantum-Compilation-Suite revision")
 set(QRMCI_MQSS_IDF_GIT_TAG
-    "mnf/protobuf-json-fix"
-    CACHE
-      STRING
-      "MQSS-Integration-Deployment-Framework revision (tracks branch by design)"
-)
+    "v0.1.0"
+    CACHE STRING "MQSS-Integration-Deployment-Framework revision")
 set(QRMCI_MQSS_IDF_REPOSITORY
     "https://github.com/Munich-Quantum-Software-Stack/MQSS-Integration-Deployment-Framework.git"
     CACHE STRING "Upstream MQSS-Integration-Deployment-Framework repository")
@@ -39,7 +36,7 @@ set(QRMCI_MQSS_SUBMITTER_REPOSITORY
     "https://github.com/Munich-Quantum-Software-Stack/MQSS-Submitter.git"
     CACHE STRING "Upstream MQSSSubmitter repository")
 set(QRMCI_MQSS_SUBMITTER_GIT_TAG
-    "mnf/qrmci-redesign"
+    "v0.1.0"
     CACHE STRING "MQSSSubmitter revision")
 
 # MQSS-Submitter populates QDMI headers only, without add_subdirectory, so it
