@@ -3,6 +3,8 @@
 # STAGE 1: Builder (shared by both runtime images)
 # ==========================================
 ARG DEPS_IMAGE=ghcr.io/munich-quantum-software-stack/mqss-quantum-compilation-suite/mqssci-deps:llvm22.1.0-cudaq0.15.0-catalyst0.15.0
+ARG QDMI_VERSION=1.3.3
+
 FROM ${DEPS_IMAGE}-${TARGETARCH} AS deps
 
 FROM ubuntu:26.10 AS builder
@@ -77,13 +79,14 @@ RUN --mount=type=secret,id=github_token \
     -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
     && cmake --build /workspace/build --target qrmcid-distributed-selector --parallel $(nproc) \
     && cmake --build /workspace/build --target qrmcid-distributed-worker   --parallel $(nproc) \
-    && cmake --build /workspace/build --target mqss-opt            --parallel $(nproc) \
-    && cmake --build /workspace/build --target qdmi_example_driver --parallel $(nproc) \
-    && cmake --build /workspace/build --target cxx-qdmi-device     --parallel $(nproc)
+    && cmake --build /workspace/build --target mqss-opt            --parallel $(nproc)
 
 # ==========================================
 # QDMI driver build (selected by worker)
 # ==========================================
+# MQSSCI currently links against libqdmi_example_driver.so.
+# Provide a compatibility symlink to the selected MQSS QDMI driver
+# instead of packaging the QDMI example driver implementation.
 FROM builder AS qdmi-driver
 
 ARG QDMI_VERSION
@@ -99,7 +102,9 @@ RUN --mount=type=bind,source=.,target=/workspace/src,rw=false \
         -name "lib${driver_target}.so")"; \
     test -f "${driver_lib}"; \
     mkdir -p /artifacts/qdmi-driver; \
-    install -m 755 "${driver_lib}" /artifacts/qdmi-driver/
+    install -m 755 "${driver_lib}" /artifacts/qdmi-driver/; \
+    ln -s "lib${driver_target}.so" \
+        /artifacts/qdmi-driver/libqdmi_example_driver.so
 
 # --- QDMI driver artifact export --------------------------------------
 FROM scratch AS qdmi-driver-artifact
@@ -153,7 +158,6 @@ COPY --from=builder --chown=${USER_UID}:${USER_GID} \
     /workspace/build/libqrmci* \
     /workspace/build/_deps/mqss_submitter-build/src/libmqss_submitter.so \
     /workspace/build/_deps/mqss_scheduler-build/libscheduler.so \
-    /workspace/build/_deps/qdmi-build/examples/driver/libqdmi_example_driver.so \
     /workspace/build/_deps/mqssci-build/lib/Dialects/libMQSS* \
     /workspace/build/_deps/mqssci-build/lib/MQSSCIInterfaces/libMQSS* \
     /workspace/build/_deps/mqssci-build/lib/Passes/CodeGen/libMQSS* \
@@ -171,6 +175,8 @@ COPY --from=builder --chown=${USER_UID}:${USER_GID} \
     /workspace/build/_deps/mqssintegrationdeploymentframework-build/libmqss_*.so \
     /workspace/build/_deps/simple_amqp_client-build/libSimple* \
     /usr/local/lib/qrmci/
+
+COPY --from=qdmi-driver /artifacts/qdmi-driver/ /usr/local/lib/qrmci/
 
 USER ${USERNAME}
 WORKDIR ${HOME}
@@ -208,7 +214,6 @@ ARG USER_GID=$USER_UID
 
 ENV HOME=/home/${USERNAME} \
     QRMCI_LOG_DIR=/home/${USERNAME}/logs \
-    QDMI_DRIVER_LIB_NAME=qdmi_example_driver \
     QDMI_CONF=/home/${USERNAME}/qdmi.conf \
     QRMCI_AMQP_HOST=localhost \
     LD_LIBRARY_PATH=/usr/local/lib/qrmci:/usr/local/lib \
@@ -228,8 +233,6 @@ COPY --from=builder --chown=${USER_UID}:${USER_GID} \
     /workspace/build/libqrmci* \
     /workspace/build/_deps/mqss_submitter-build/src/libmqss_submitter.so \
     /workspace/build/_deps/mqss_scheduler-build/libscheduler.so \
-    /workspace/build/_deps/qdmi-build/examples/driver/libqdmi_example_driver.so \
-    /workspace/build/_deps/qdmi-build/examples/device/src/libcxx-qdmi-device.so \
     /workspace/build/_deps/mqssci-build/lib/Dialects/libMQSS* \
     /workspace/build/_deps/mqssci-build/lib/MQSSCIInterfaces/libMQSS* \
     /workspace/build/_deps/mqssci-build/lib/Passes/CodeGen/libMQSS* \
@@ -250,7 +253,5 @@ COPY --from=builder --chown=${USER_UID}:${USER_GID} \
 
 USER ${USERNAME}
 WORKDIR ${HOME}
-
-RUN echo "/usr/local/lib/qrmci/libcxx-qdmi-device.so CXX" > ${HOME}/qdmi.conf
 
 ENTRYPOINT ["/usr/local/bin/qrmcid-distributed-worker"]
