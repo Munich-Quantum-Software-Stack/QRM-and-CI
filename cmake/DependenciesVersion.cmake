@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Central place for FetchContent revisions used across cmake/ and external/*.
-# Prefer released version tags. Use commit hashes when a required change
-# has not yet been released.
+# Prefer released version tags. Use commit hashes when a required change has not
+# yet been released.
 
 set(QRMCI_MQSS_SCHEDULER_GIT_TAG
     "v0.1.0"

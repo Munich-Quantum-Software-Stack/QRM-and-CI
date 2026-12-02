@@ -81,13 +81,13 @@ logger = "mqss::Submitter"
 # Override only when supplying an alternative driver.
 # qdmiDriver = "/usr/local/lib/qrmci/libqdmi_example_driver.so"
 # Set the actual QDMI device display name.
-qdmiDeviceName = ""
+# qdmiDeviceName = ""
 # The client-facing backend ID: the registry key this worker's status is
 # published under, and what QuantumTask's preferred_qpu/restricted_resource_names
 # and QuantumResult's executed_qpu actually match against -- not
 # qdmiDeviceName above, which is only the QDMI device's own display name.
 # Must be unique across workers sharing one selector; see [compiler].queue.
-qdmiDeviceId = ""
+# qdmiDeviceId = ""
 # Prefer QRMCI_SUBMITTER_QDMI_CLIENT_TOKEN at deploy time over a token here.
 # Supply the client token through the runtime environment.
 # qdmiClientToken = ""

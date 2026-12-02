@@ -131,9 +131,16 @@ Edit `.env` to provide:
 - The worker's QDMI device display name and client-facing device ID.
 - The credentials required to access the device.
 
+Available worker components are `worker-planqc`, `worker-lrz`, and
+`worker-aws`.
+
 Device-specific worker images include their QDMI driver, device library,
-and static device configuration. Override the driver path only when
-intentionally supplying an alternative driver.
+additional shared libraries, and generated `qdmi.conf`. These files do
+not normally require external mounts or configuration.
+
+Device identity, MQSS connectivity, routing, and device access settings
+are supplied at runtime. Override the driver path or `QDMI_CONF` only
+when intentionally supplying an alternative configuration.
 
 Prepare the log directories and start the containers:
 
@@ -295,6 +302,33 @@ The documented runtime overrides in `src/Config.cpp` are:
 Receive timeouts, `common.stagePollInterval`, `submitter.jobWaitTimeout`, and backend-registry
 timing are file-only; they have no environment override. Nothing declares a QDMI version: the
 driver's version is detected from the driver itself.
+
+### Device-specific worker configuration
+
+Each worker requires its own device display name
+(`QRMCI_SUBMITTER_QDMI_DEVICE_NAME`), client-facing device ID
+(`QRMCI_SUBMITTER_QDMI_DEVICE_ID`), and dispatch queue
+(`QRMCI_COMPILER_QUEUE`). Device IDs and dispatch queues must be unique
+among workers sharing a selector.
+
+Workers and their selector must use the same RabbitMQ broker, virtual
+host, and backend status queue.
+
+The current device integrations use the following runtime settings in
+addition to the common QRM&CI configuration:
+
+| Worker | Device access settings                                                                         |
+| ------ | ---------------------------------------------------------------------------------------------- |
+| PLANQC | `QRMCI_SUBMITTER_QDMI_CLIENT_TOKEN`                                                            |
+| LRZ    | `QRMCI_SUBMITTER_QDMI_CLIENT_TOKEN`, `LRZ_QDMI_DEVICE_BASEURL`, `LRZ_QDMI_DEVICE_QPU`          |
+| AWS    | `AMAZON_BRAKET_DEVICE_ARN`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+
+Supply device credentials at runtime, not during the image build.
+The same worker image can be used for different device instances or
+deployment environments by changing its external configuration.
+
+Mount an optional TOML configuration file and a persistent log directory
+as needed.
 
 ### Selected defaults
 

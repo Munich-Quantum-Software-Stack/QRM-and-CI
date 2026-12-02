@@ -283,8 +283,19 @@ The standalone and distributed images use separate build mechanisms.
 - `apps/distributed/Dockerfile` provides the common build environment,
   selector runtime, device-independent worker runtime, and parameterized
   QDMI driver build.
+- `apps/distributed/worker/Dockerfile` assembles device-specific worker
+  images from the common runtime, QDMI driver, and device artifacts.
 - `apps/distributed/worker/<device>/` contains the device-specific Dockerfile
   and Bake definition for each supported worker.
+
+The available distributed components are:
+
+| Component       | Device integration                           |
+| --------------- | -------------------------------------------- |
+| `selector`      | Device-independent selector                  |
+| `worker-planqc` | Prebuilt PLANQC device library               |
+| `worker-lrz`    | LRZ device and MQSS-Client built from source |
+| `worker-aws`    | Amazon Braket device built from source       |
 
 Device-specific worker images extend the common worker runtime with the
 appropriate QDMI driver, device library, runtime dependencies, and device
@@ -322,6 +333,11 @@ The distributed build CLI discovers device-specific workers from their
 Bake definitions. Python 3 and Docker with Buildx are required.
 
 ### Versioning and provenance
+
+Prefer release tags for dependency versions, or Git commit hashes when
+no suitable release is available. Common dependency versions are defined
+in `cmake/DependenciesVersion.cmake`; device-specific dependencies are
+defined in the corresponding worker build definitions.
 
 Each distributed component has an independently calculated build
 fingerprint derived from its relevant source files, declared dependencies,
@@ -380,6 +396,50 @@ and is not intended to be stored in image layers or build metadata.
 
 Device-specific builds may require access to additional repositories,
 including repositories containing prebuilt device libraries.
+
+### Adding a device-specific worker
+
+To integrate a new device, create:
+
+```text
+apps/distributed/worker/<device>/
+    Dockerfile
+    docker-bake.hcl
+```
+
+1. Define how to retrieve or build the device library in the Dockerfile.
+   Package the device library and any additional shared libraries in a
+   dedicated artifact stage.
+2. Define the device repository, version, and compatible QDMI version in
+   the Bake file.
+3. Define a driver target inheriting `_qdmi-driver` and a device artifact
+   target. Source-built devices can reuse `_build-environment`.
+4. Define the public target `worker-<device>` inheriting
+   `_worker-assembly`. Supply the `qdmi-driver` and `device-artifacts`
+   contexts, the arguments `QDMI_VERSION`, `QDMI_DEVICE_LIB`, and
+   `QDMI_DEVICE_PREFIX`, and a unique image name.
+
+The common assembly installs the libraries and generates `qdmi.conf`.
+The build CLI discovers the new component automatically.
+
+For a new device directory named `xyz`:
+
+```bash
+python3 scripts/build.py list
+python3 scripts/build.py info worker-xyz
+python3 scripts/build.py build worker-xyz
+```
+
+Use the existing PLANQC, LRZ, and AWS build definitions as references.
+
+This mechanism assumes a supported QDMI driver version and compatible
+runtime dependencies. Extend the common infrastructure only when the
+device introduces requirements that cannot be handled by its own build
+definition.
+
+Configure the worker at runtime as described in
+[Getting Started](getting-started.md), and validate device access and
+end-to-end task execution.
 
 ## Contributor guidelines
 

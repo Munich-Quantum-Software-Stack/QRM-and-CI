@@ -2,3 +2,6 @@
 transpilation = "transpilation"
 unexpected = "unexpected"
 unexpect = "unexpect"
+
+[default.extend-words]
+braket = "braket"
