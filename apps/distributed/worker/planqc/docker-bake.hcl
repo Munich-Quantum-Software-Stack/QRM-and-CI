@@ -32,23 +32,33 @@ target "_planqc-qdmi-driver" {
   }
 }
 
-target "worker-planqc" {
+target "_planqc-device" {
   inherits   = ["_common"]
   dockerfile = "apps/distributed/worker/planqc/Dockerfile"
-  target     = "runtime-worker-planqc"
-
-  contexts = {
-    worker-base = "target:_worker-base"
-    qdmi-driver = "target:_planqc-qdmi-driver"
-  }
+  target     = "planqc-device-artifact"
 
   args = {
     PLANQC_ARTIFACT_REPOSITORY = PLANQC_ARTIFACT_REPOSITORY
     PLANQC_ARTIFACT_REVISION   = PLANQC_ARTIFACT_REVISION
-    PLANQC_DEVICE_VERSION      = PLANQC_DEVICE_VERSION
-    QDMI_VERSION              = PLANQC_QDMI_VERSION
-    QDMI_DEVICE_LIB           = "libplanqc-qdmi-device.so"
-    QDMI_DEVICE_PREFIX        = "PLANQC"
+    PLANQC_DEVICE_VERSION     = PLANQC_DEVICE_VERSION
+  }
+}
+
+target "worker-planqc" {
+  inherits   = ["_common"]
+  dockerfile = "apps/distributed/worker/Dockerfile"
+  target     = "runtime-worker"
+
+  contexts = {
+    worker-base      = "target:_worker-base"
+    qdmi-driver      = "target:_planqc-qdmi-driver"
+    device-artifacts = "target:_planqc-device"
+  }
+
+  args = {
+    QDMI_VERSION       = PLANQC_QDMI_VERSION
+    QDMI_DEVICE_LIB    = "libplanqc-qdmi-device.so"
+    QDMI_DEVICE_PREFIX = "PLANQC"
   }
 
   tags = [

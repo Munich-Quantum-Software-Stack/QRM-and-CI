@@ -39,6 +39,12 @@ target "selector" {
   tags     = ["${IMAGE_NAME_DISTRIBUTED_SELECTOR}:${IMAGE_TAG_DISTRIBUTED}"]
 }
 
+# Internal build environment for source-built device libraries.
+target "_build-environment" {
+  inherits = ["_common"]
+  target   = "build-environment"
+}
+
 # Internal base image for device-specific workers.
 target "_worker-base" {
   inherits = ["_common"]

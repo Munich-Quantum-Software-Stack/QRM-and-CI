@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1.7
 # ==========================================
-# STAGE 1: Builder (shared by both runtime images)
+# Common build environment
 # ==========================================
 ARG DEPS_IMAGE=ghcr.io/munich-quantum-software-stack/mqss-quantum-compilation-suite/mqssci-deps:llvm22.1.0-cudaq0.15.0-catalyst0.15.0
 ARG QDMI_VERSION=1.3.3
 
 FROM ${DEPS_IMAGE}-${TARGETARCH} AS deps
 
-FROM ubuntu:26.10 AS builder
+FROM ubuntu:26.10 AS build-environment
 
 USER root
 ENV DEBIAN_FRONTEND=noninteractive
@@ -49,6 +49,13 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libgtest-dev \
     && rm -rf /var/lib/apt/lists/*
 
+ENV CCACHE_DIR=/root/.cache/ccache
+
+# ==========================================
+# QRM&CI builder
+# ==========================================
+FROM build-environment AS builder
+
 # --- External toolchains (Needed for MQSSCI) ------------
 COPY --from=deps /opt/deps /opt/deps
 ENV LLVM_DIR=/opt/deps/llvm/lib/cmake/llvm \
@@ -56,7 +63,6 @@ ENV LLVM_DIR=/opt/deps/llvm/lib/cmake/llvm \
     CUDAQ_INSTALL_PREFIX=/opt/deps/cudaq \
     CATALYST_INSTALL_PREFIX=/opt/deps/catalyst
 
-ENV CCACHE_DIR=/root/.cache/ccache
 # --- QRM&CI and dependencies build -----------------------------------------
 # github_token is an optional BuildKit secret (see scripts/build.py and docker-bake.hcl): when
 # provided, it authenticates the FetchContent git clones (e.g. MQSS-Submitter) over
