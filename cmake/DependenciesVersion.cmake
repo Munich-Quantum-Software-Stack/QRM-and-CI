@@ -68,11 +68,3 @@ set(IQM_QDMI_REPOSITORY
 set(IQM_QDMI_DEVICE_GIT_TAG
     "v1.4.0"
     CACHE STRING "IQM QDMI Device (currently set to 1.5.0)")
-
-set(AWS_QDMI_REPOSITORY
-    "https://github.com/munich-quantum-software/amazon-braket-qdmi-device.git"
-    CACHE STRING "Upstream Amazon-Bracket-QDMI repository")
-
-set(AWS_QDMI_DEVICE_GIT_TAG
-    "v1.3.1"
-    CACHE STRING "Amazon Bracket QDMI Device (currently set to 1.3.1)")
