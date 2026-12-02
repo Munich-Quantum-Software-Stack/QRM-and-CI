@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 variable "DOCKERFILE_DISTRIBUTED" {
-  default = "Dockerfile"
+  default = "apps/distributed/Dockerfile"
 }
 
 variable "IMAGE_NAME_DISTRIBUTED_SELECTOR" {
@@ -49,4 +49,21 @@ target "_build-environment" {
 target "_worker-base" {
   inherits = ["_common"]
   target   = "runtime-worker"
+}
+
+# Common QDMI driver artifact build.
+target "_qdmi-driver" {
+  inherits = ["_common"]
+  target   = "qdmi-driver-artifact"
+}
+
+# Common assembly of device-specific worker images.
+target "_worker-assembly" {
+  inherits   = ["_common"]
+  dockerfile = "apps/distributed/worker/Dockerfile"
+  target     = "runtime-worker"
+
+  contexts = {
+    worker-base = "target:_worker-base"
+  }
 }

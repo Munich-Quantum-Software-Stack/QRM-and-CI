@@ -20,8 +20,7 @@ variable "IMAGE_NAME_DISTRIBUTED_WORKER_AWS" {
 }
 
 target "_aws-qdmi-driver" {
-  inherits = ["_common"]
-  target   = "qdmi-driver-artifact"
+  inherits = ["_qdmi-driver"]
 
   args = {
     QDMI_VERSION = AWS_QDMI_VERSION
@@ -44,12 +43,9 @@ target "_aws-device" {
 }
 
 target "worker-aws" {
-  inherits   = ["_common"]
-  dockerfile = "apps/distributed/worker/Dockerfile"
-  target     = "runtime-worker"
+  inherits = ["_worker-assembly"]
 
   contexts = {
-    worker-base      = "target:_worker-base"
     qdmi-driver      = "target:_aws-qdmi-driver"
     device-artifacts = "target:_aws-device"
   }

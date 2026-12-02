@@ -24,8 +24,7 @@ variable "IMAGE_NAME_DISTRIBUTED_WORKER_PLANQC" {
 }
 
 target "_planqc-qdmi-driver" {
-  inherits = ["_common"]
-  target   = "qdmi-driver-artifact"
+  inherits = ["_qdmi-driver"]
 
   args = {
     QDMI_VERSION = PLANQC_QDMI_VERSION
@@ -45,12 +44,9 @@ target "_planqc-device" {
 }
 
 target "worker-planqc" {
-  inherits   = ["_common"]
-  dockerfile = "apps/distributed/worker/Dockerfile"
-  target     = "runtime-worker"
+  inherits = ["_worker-assembly"]
 
   contexts = {
-    worker-base      = "target:_worker-base"
     qdmi-driver      = "target:_planqc-qdmi-driver"
     device-artifacts = "target:_planqc-device"
   }
@@ -61,7 +57,5 @@ target "worker-planqc" {
     QDMI_DEVICE_PREFIX = "PLANQC"
   }
 
-  tags = [
-    "${IMAGE_NAME_DISTRIBUTED_WORKER_PLANQC}:${IMAGE_TAG_DISTRIBUTED}"
-  ]
+  tags = ["${IMAGE_NAME_DISTRIBUTED_WORKER_PLANQC}:${IMAGE_TAG_DISTRIBUTED}"]
 }
