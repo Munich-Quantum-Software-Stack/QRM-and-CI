@@ -126,7 +126,7 @@ RUN groupadd --gid ${USER_GID} ${USERNAME} \
 # --- Copy build artifacts -------------------------------------------------
 COPY --from=builder --chown=${USER_UID}:${USER_GID} \
     /workspace/build/apps/standalone/qrmcid-standalone \
-    /workspace/build/_deps/mqssci-build/mqss-opt \
+    /workspace/build/bin/mqss-opt \
     /usr/local/bin/
 
 COPY --from=builder --chown=${USER_UID}:${USER_GID} \
@@ -139,6 +139,8 @@ COPY --from=builder --chown=${USER_UID}:${USER_GID} \
     /workspace/build/_deps/mqssci-build/lib/MQSSCIInterfaces/libMQSS* \
     /workspace/build/_deps/mqssci-build/lib/Passes/CodeGen/libMQSS* \
     /workspace/build/_deps/mqssci-build/lib/Passes/Transforms/libMQSS* \
+    /workspace/build/_deps/mqssci-build/lib/Passes/Pipelines/libMQSS* \
+    /workspace/build/_deps/mqssci-build/lib/Translation/libMQSS* \
     /workspace/build/_deps/mqt-core-build/src/na/libmqt-core-na* \
     /workspace/build/_deps/mqt-core-build/src/ir/libmqt-core-ir* \
     /workspace/build/_deps/mqt-core-build/src/dd/libmqt-core-dd* \
