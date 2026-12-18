@@ -156,7 +156,9 @@ int main() {
           {.name = "QDMI_CONF", .value = QRMCI_WORKER_IQM_QDMI_CONF},
           {.name = "QRMCI_CONFIG_FILE", .value = QRMCI_WORKER_IQM_TEST_CONFIG},
           {.name = "IQM_BASE_URL", .value = "https://resonance.iqm.tech"},
-          {.name = "IQM_QC_ALIAS", .value = iqmDeviceAlias()}});
+          {.name = "IQM_QC_ALIAS", .value = iqmDeviceAlias()},
+          {.name = "IQM_LOG_LEVEL", .value = "DEBUG"},
+      });
 
   if (!startAll(daemons))
     return EXIT_FAILURE;
