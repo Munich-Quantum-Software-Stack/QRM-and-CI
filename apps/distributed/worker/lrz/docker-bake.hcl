@@ -8,7 +8,7 @@ variable "LRZ_DEVICE_REPOSITORY" {
 }
 
 variable "LRZ_DEVICE_REVISION" {
-  default = "e28566d0514631cb6d662d42fbb68dd85fb9e198"
+  default = "v0.1.1"
 }
 
 variable "LRZ_QDMI_VERSION" {

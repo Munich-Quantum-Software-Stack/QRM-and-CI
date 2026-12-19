@@ -339,6 +339,26 @@ no suitable release is available. Common dependency versions are defined
 in `cmake/DependenciesVersion.cmake`; device-specific dependencies are
 defined in the corresponding worker build definitions.
 
+The supported Git revision types depend on the retrieval mechanism:
+
+| Dependency retrieval | Supported Git revisions           |
+| -------------------- | --------------------------------- |
+| CMake FetchContent   | Tags, branches, and commit hashes |
+| AWS device           | Tags and branches                 |
+| LRZ device           | Tags, branches, and commit hashes |
+| PLANQC artifacts     | Full commit hashes                |
+
+The LRZ device uses `git clone --revision`, which requires Git 2.49 or
+newer in the build environment. Its default revision is a release tag,
+but it can be overridden, for example:
+
+```bash
+LRZ_DEVICE_REVISION=refs/heads/develop python3 scripts/build.py build worker-lrz
+```
+
+Prefer release tags or full commit hashes for versioned builds. Moving
+branches are primarily intended for development and testing.
+
 Each distributed component has an independently calculated build
 fingerprint derived from its relevant source files, declared dependencies,
 and effective build parameters.
@@ -347,6 +367,11 @@ Image tags have the following forms:
 
 - `<version>-<fingerprint>` for clean, tagged releases.
 - `<version>-dev-<fingerprint>` for development builds.
+
+A build is classified as a development build if the current QRM&CI
+commit has no release version tag (`vX.Y.Z` or `X.Y.Z`), or if the
+working tree contains uncommitted changes. This classification is
+independent of dependency versions and the current branch name.
 
 The fingerprint suffix contains the first 12 hexadecimal characters of
 the full SHA-256 build fingerprint.
@@ -376,6 +401,21 @@ together with the checksum of the build metadata.
 Existing versioned images and artifact metadata are not overwritten.
 Build fingerprints identify declared build inputs; they do not guarantee
 bit-for-bit reproducible image contents.
+
+Git dependency references are fingerprinted as supplied, rather than as
+resolved commit hashes. Consequently:
+
+- Different references to the same commit may produce different fingerprints.
+- Moving a tag or branch may change the upstream source without changing
+  the fingerprint.
+- Docker may reuse cached dependency checkout layers when a moving
+  reference remains unchanged.
+- Declared CMake dependencies may contribute to the fingerprint even when
+  they are not used by a particular build.
+
+Future improvements should unify Git revision handling and strengthen
+dependency provenance while preserving native CMake and Docker Bake
+build workflows.
 
 ### Build authentication
 

@@ -18,20 +18,15 @@ RUN --mount=type=secret,id=github_token \
         export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader; \
         export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$(cat /run/secrets/github_token)" | base64 -w0)"; \
     fi; \
-    git init /workspace/lrz; \
-    git -C /workspace/lrz remote add origin \
-        "${LRZ_DEVICE_REPOSITORY}"; \
-    git -C /workspace/lrz fetch --depth=1 origin \
-        "${LRZ_DEVICE_REVISION}"; \
-    git -C /workspace/lrz checkout --detach FETCH_HEAD; \
-    test "$(git -C /workspace/lrz rev-parse HEAD)" = \
-        "${LRZ_DEVICE_REVISION}"; \
+    git clone --depth=1 --revision="${LRZ_DEVICE_REVISION}" \
+        "${LRZ_DEVICE_REPOSITORY}" /workspace/lrz; \
     cmake -S /workspace/lrz -B /workspace/lrz/build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_SKIP_RPATH=ON \
         -DBUILD_MODULE=lrz \
         -DBUILD_BACKEND_TESTS=OFF \
         -DBUILD_DOCUMENTATION=OFF \
+        -DENABLE_COVERAGE=OFF \
         -DCMAKE_C_COMPILER_LAUNCHER=ccache \
         -DCMAKE_CXX_COMPILER_LAUNCHER=ccache; \
     cmake --build /workspace/lrz/build \
