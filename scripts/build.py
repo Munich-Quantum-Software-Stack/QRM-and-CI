@@ -74,33 +74,50 @@ def git(*args):
     ).strip()
 
 
-def source_metadata():
-    """Collect application version and source provenance."""
-    cmake = (ROOT / DISTRIBUTED / "CMakeLists.txt").read_text()
-
+def cmake_project_version(path):
+    """Read the declared version of a CMake project."""
     match = re.search(
         r"^\s*VERSION\s+([0-9]+(?:\.[0-9]+)+)",
-        cmake,
+        (ROOT / path).read_text(),
         re.MULTILINE,
     )
 
     if not match:
-        raise ValueError("Cannot determine distributed application version")
+        raise ValueError(f"Cannot determine project version: {path}")
+
+    return match.group(1)
+
+
+def source_metadata():
+    """Collect project versions and source provenance."""
+    project_version = cmake_project_version(Path("CMakeLists.txt"))
+    application_version = cmake_project_version(
+        DISTRIBUTED / "CMakeLists.txt"
+    )
 
     revision = git("rev-parse", "HEAD")
     tags = git("tag", "--points-at", "HEAD").splitlines()
 
     release_tags = [
         tag for tag in tags
-        if re.fullmatch(r"v?\d+\.\d+\.\d+", tag)
+        if re.fullmatch(r"v\d+\.\d+\.\d+", tag)
     ]
 
     if len(release_tags) > 1:
         raise ValueError("Multiple release tags at HEAD")
 
+    release_tag = release_tags[0] if release_tags else None
+
+    if release_tag and release_tag != f"v{project_version}":
+        raise ValueError(
+            f"Release tag {release_tag} does not match "
+            f"project version {project_version}"
+        )
+
     return {
-        "declared_version": match.group(1),
-        "release_tag": release_tags[0] if release_tags else None,
+        "project_version": project_version,
+        "application_version": application_version,
+        "release_tag": release_tag,
         "source_revision": revision,
         "source_dirty": bool(git("status", "--porcelain")),
     }
@@ -132,7 +149,7 @@ def build_metadata(component, bake_files):
         }
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "component": component,
         "source": source_metadata(),
         "declared_dependencies": declared_dependencies(),
@@ -236,9 +253,10 @@ def add_fingerprint(metadata):
     source = metadata["source"]
 
     inputs = {
-        "schema_version": 1,
+        "schema_version": 2,
         "component": metadata["component"],
-        "declared_version": source["declared_version"],
+        "project_version": source["project_version"],
+        "application_version": source["application_version"],
         "declared_dependencies": metadata["declared_dependencies"],
         "build_targets": fingerprint_targets(
             metadata["build_targets"]
@@ -256,7 +274,7 @@ def add_fingerprint(metadata):
         or source["source_dirty"]
     )
 
-    version = source["declared_version"]
+    version = source["project_version"]
 
     if development:
         version += "-dev"

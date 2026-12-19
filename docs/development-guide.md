@@ -363,15 +363,20 @@ Each distributed component has an independently calculated build
 fingerprint derived from its relevant source files, declared dependencies,
 and effective build parameters.
 
+Git release tags (`vX.Y.Z`) and distributed image versions follow
+the project version declared in the root `CMakeLists.txt`.
+Applications maintain independent versions. Both the project and
+application versions are recorded in the build metadata.
+
 Image tags have the following forms:
 
 - `<version>-<fingerprint>` for clean, tagged releases.
 - `<version>-dev-<fingerprint>` for development builds.
 
-A build is classified as a development build if the current QRM&CI
-commit has no release version tag (`vX.Y.Z` or `X.Y.Z`), or if the
-working tree contains uncommitted changes. This classification is
-independent of dependency versions and the current branch name.
+A build is classified as a development build if the current commit
+has no release tag or the working tree contains uncommitted changes.
+Release tags must match the project version, and multiple release
+tags at the current commit are not permitted.
 
 The fingerprint suffix contains the first 12 hexadecimal characters of
 the full SHA-256 build fingerprint.
