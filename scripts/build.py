@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DISTRIBUTED = Path("apps/distributed")
 COMMON_BAKE = DISTRIBUTED / "docker-bake.hcl"
 ARTIFACT_ROOT = ROOT / "dist" / "artifacts"
+BUILD_MANIFEST = ROOT / "dist" / "build-manifest.json"
 
 
 def discover_components():
@@ -415,6 +416,73 @@ def write_artifact_metadata(metadata, reference, build_info):
 
     print(f"Artifact metadata: {destination}", flush=True)
 
+    return {
+        "component": image_info["component"],
+        "image_reference": image_info["image_reference"],
+        "image_id": image_info["image_id"],
+        "metadata_dir": destination,
+    }
+
+
+def read_build_manifest():
+    """Load current component selections, if available."""
+    if not BUILD_MANIFEST.exists():
+        return {"schema_version": 1, "components": {}}
+
+    manifest = json.loads(BUILD_MANIFEST.read_text(encoding="utf-8"))
+
+    if (
+        not isinstance(manifest, dict)
+        or type(manifest.get("schema_version")) is not int
+        or manifest["schema_version"] != 1
+        or not isinstance(manifest.get("components"), dict)
+    ):
+        raise ValueError(f"Invalid build manifest: {BUILD_MANIFEST}")
+
+    for component, artifact in manifest["components"].items():
+        if (
+            not component
+            or not isinstance(artifact, dict)
+            or set(artifact) != {"image_reference", "image_id", "metadata_dir"}
+            or not all(isinstance(value, str) and value for value in artifact.values())
+        ):
+            raise ValueError(f"Invalid build manifest entry: {component}")
+
+    return manifest
+
+
+def write_build_manifest(manifest, artifacts):
+    """Update selected components after all requested builds succeed."""
+    components = dict(manifest["components"])
+
+    for artifact in artifacts:
+        components[artifact["component"]] = {
+            "image_reference": artifact["image_reference"],
+            "image_id": artifact["image_id"],
+            "metadata_dir": os.path.relpath(
+                artifact["metadata_dir"], BUILD_MANIFEST.parent
+            ),
+        }
+
+    result = {"schema_version": 1, "components": components}
+    BUILD_MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(dir=BUILD_MANIFEST.parent) as directory:
+        temporary = Path(directory) / "build-manifest.json"
+        temporary.write_text(
+            json.dumps(result, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        os.replace(temporary, BUILD_MANIFEST)
+
+    print(f"Build manifest: {BUILD_MANIFEST}", flush=True)
+
+
+def remove_manifest():
+    """Remove only the build manifest, retaining all artifacts."""
+    BUILD_MANIFEST.unlink(missing_ok=True)
+    print(f"Build manifest removed: {BUILD_MANIFEST}", flush=True)
+
 
 def image_labels(metadata):
     """Generate OCI and QRM&CI provenance labels."""
@@ -518,9 +586,10 @@ def build_component(metadata, bake_files):
             f"Expected image was not created: {reference}"
         )
 
-    write_artifact_metadata(metadata, reference, build_info)
+    artifact = write_artifact_metadata(metadata, reference, build_info)
 
     print(f"Successfully built {reference}", flush=True)
+    return artifact
 
 
 def main():
@@ -534,6 +603,11 @@ def main():
         help="List available build components",
     )
 
+    commands.add_parser(
+        "remove-manifest",
+        help="Remove the build manifest without deleting artifacts",
+    )
+
     info = commands.add_parser(
         "info",
         help="Show source and build metadata",
@@ -545,15 +619,14 @@ def main():
         help="Build versioned component images",
     )
 
-    selection = build.add_mutually_exclusive_group(required=True)
-
-    selection.add_argument(
-        "component",
-        nargs="?",
-        choices=sorted(components),
+    build.add_argument(
+        "components",
+        nargs="*",
+        metavar="COMPONENT",
+        help="Components to build: " + ", ".join(sorted(components)),
     )
 
-    selection.add_argument(
+    build.add_argument(
         "--all",
         action="store_true",
         help="Build all supported components",
@@ -565,6 +638,9 @@ def main():
         for component in components:
             print(component)
 
+    elif args.command == "remove-manifest":
+        remove_manifest()
+
     elif args.command == "info":
         metadata = build_metadata(
             args.component,
@@ -574,7 +650,19 @@ def main():
         print(json.dumps(metadata, indent=2, sort_keys=True))
 
     elif args.command == "build":
-        selected = list(components) if args.all else [args.component]
+        if args.all == bool(args.components):
+            build.error("Specify components or --all, but not both")
+
+        selected = list(components) if args.all else args.components
+
+        unknown = set(selected) - set(components)
+        if unknown:
+            build.error("Unknown components: " + ", ".join(sorted(unknown)))
+
+        if len(selected) != len(set(selected)):
+            build.error("Duplicate components are not allowed")
+
+        manifest = read_build_manifest()
 
         builds = [
             (
@@ -597,8 +685,11 @@ def main():
                     "Refusing to overwrite it."
                 )
 
-        for metadata, bake_files in builds:
+        artifacts = [
             build_component(metadata, bake_files)
+            for metadata, bake_files in builds
+        ]
+        write_build_manifest(manifest, artifacts)
 
 
 if __name__ == "__main__":

@@ -332,6 +332,40 @@ Choose either individual component builds or the build-all operation.
 The distributed build CLI discovers device-specific workers from their
 Bake definitions. Python 3 and Docker with Buildx are required.
 
+### Build manifest
+
+Build individual components, selected components, or all components:
+
+```bash
+python3 scripts/build.py build worker-lrz
+python3 scripts/build.py build worker-lrz worker-aws
+python3 scripts/build.py build --all
+```
+
+Successful builds update `dist/build-manifest.json`, which records the
+current image reference, image identity, and metadata directory for
+each built component.
+
+Sequential builds update the selected component entries while preserving
+the remaining entries. Failed builds leave the existing manifest unchanged.
+
+The manifest provides the handoff to external artifact publication tooling.
+Detailed build provenance remains in the individual artifact metadata.
+
+Remove the manifest without deleting images or artifact metadata:
+
+```bash
+python3 scripts/build.py remove-manifest
+```
+
+Building and publishing images remain independent operations.
+
+Run the build tooling tests with:
+
+```bash
+python3 -m unittest discover -s scripts/tests -v
+```
+
 ### Versioning and provenance
 
 Prefer release tags for dependency versions, or Git commit hashes when
