@@ -84,8 +84,16 @@ INSTANTIATE_TEST_SUITE_P(
 // GTC27 draft routing has an exact target and format, and is never a gate
 // target.
 TEST(PulseDraftPolicy, RequiresExplicitOfflineCapability) {
+#ifdef MQSS_ENABLE_PULSE
   const std::array pulse = {
       mqss::CircuitFormat::CIRCUIT_FORMAT_QIRPULSE_DRAFT_V1};
+#else
+  // Released IDF does not define the draft enum. The gate-only build must
+  // reject the draft source without requiring that enum or a draft dependency.
+  const std::array pulse = {mqss::CircuitFormat::CIRCUIT_FORMAT_UNSPECIFIED};
+  EXPECT_EQ(mapTaskCircuitTypeToCircuitFormat("qir-pulse-draft-v1"),
+            mqss::CircuitFormat::CIRCUIT_FORMAT_UNSPECIFIED);
+#endif
   const std::array gate = {mqss::CircuitFormat::CIRCUIT_FORMAT_QIRBASESTRING};
   auto task = makeTask("cudaq-pulse", false);
   EXPECT_FALSE(canPrepareTaskForBackend(task, pulse));

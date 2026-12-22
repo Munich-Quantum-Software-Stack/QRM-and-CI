@@ -50,9 +50,11 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 2>
 
 mqss::CircuitFormat
 mapTaskCircuitTypeToCircuitFormat(const std::string &format) noexcept {
+#ifdef MQSS_ENABLE_PULSE
   if (format == "qir-pulse-draft-v1") {
     return mqss::CircuitFormat::CIRCUIT_FORMAT_QIRPULSE_DRAFT_V1;
   }
+#endif
   if (format == "iqmjson") {
     return mqss::CircuitFormat::CIRCUIT_FORMAT_IQMJSON;
   }

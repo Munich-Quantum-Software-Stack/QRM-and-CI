@@ -1,3 +1,10 @@
+/*
+ * Copyright (c) 2026 MQSS Maintainers
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ */
+
 // Author: Jorge Echavarria
 #ifdef MQSS_ENABLE_PULSE
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception

@@ -1,5 +1,6 @@
-# Opt-in QIR Pulse compilation for GTC 2027
-<!-- Author: Jorge Echavarria -->
+# Opt-in QIR Pulse compilation
+
+<!-- Author: Jorge Echavarria; Tracking: GTC27 -->
 
 `mqss::qrmci::compilePulseSource` is a native in-process library entry
 point into the Compilation Suite. It takes source MLIR, an explicit
@@ -27,7 +28,6 @@ or with one of the additional `pulse-*.mlir` captures. The optional
 20 more times in-process, checks byte-identical output, and emits raw
 steady-clock nanoseconds as JSON. It excludes process startup and file I/O.
 The regular invocation still returns only QIR Pulse LLVM text.
-The coordinated GTC27-demo integration CI verifies the compiler, QRM&CI,
-and IQM Pulse QDMI ABI at the same set of PR heads. A later PR must add
-the reviewed format/routing policy if the demonstration uses real MQSS
-task dispatch. Update the compiler dependency pin only after review/merge.
+Cross-component offline tests verify the compiler, QRM&CI, and
+QDMI ABI using reviewed dependency revisions. Review the experimental
+format/routing policy and dependency pins before any merge.

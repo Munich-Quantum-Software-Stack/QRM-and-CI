@@ -140,7 +140,7 @@ compileQuantumTask(mqss::QuantumTask &task, const BackendWrapper &backendInfo,
         !backendInfo.canRun(task) || task.circuit_files().empty()) {
       return std::unexpected(
           Error{Error::Kind::UnsupportedFormat,
-                "pulse job requires the offline GTC27 backend"});
+                "pulse job requires the designated offline backend"});
     }
     const mqss::mqssci::PulseReadoutContract contract{7e9, 0.05, 2e-6, true,
                                                       true};

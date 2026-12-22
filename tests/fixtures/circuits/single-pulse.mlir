@@ -1,3 +1,8 @@
+// Copyright (c) 2026 MQSS Maintainers
+// All rights reserved.
+//
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 // Author: Jorge Echavarria
 module @single attributes {pulse.control_system = #pulse.control_system<clock_period_fs = 500000>, pulse.param_names = ["amplitude"], pulse.quantum_system = #pulse.quantum_system<qudit_frequency_hz = [5.000000e+09]>, pulse.qudit_count = 1 : i64} {
   func.func @main() attributes {pulse.schedule_state = #pulse.schedule_state<timed>} {

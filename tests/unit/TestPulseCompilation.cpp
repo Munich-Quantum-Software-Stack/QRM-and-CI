@@ -1,10 +1,11 @@
-// Author: Jorge Echavarria
 /*
  * Copyright (c) 2026 MQSS Maintainers
  * All rights reserved.
  *
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
+
+// Author: Jorge Echavarria
 #include "CircuitFixtures.h"
 #include "qrmci/PulseCompilation.h"
 
