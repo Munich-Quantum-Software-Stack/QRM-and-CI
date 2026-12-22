@@ -43,6 +43,22 @@ foreach(target IN LISTS TEST_TARGETS)
   add_test(NAME ${target} COMMAND ${target})
 endforeach()
 
+# Build against the actual qrmci and transitive MQSSCIInterfaces libraries.
+if(MQSS_ENABLE_PULSE)
+  add_executable(TestPulseCompilation TestPulseCompilation.cpp)
+  target_link_libraries(
+    TestPulseCompilation PRIVATE qrmci qrmci_test_circuit_fixtures GTest::GTest
+                                 GTest::Main)
+  target_compile_features(TestPulseCompilation PRIVATE cxx_std_23)
+  qrmci_enable_warnings(TestPulseCompilation)
+  add_test(NAME TestPulseCompilation COMMAND TestPulseCompilation)
+  set_tests_properties(TestPulseCompilation PROPERTIES LABELS "pulse")
+  add_executable(qrmci-pulse-rehearsal PulseCompilationRehearsal.cpp)
+  target_link_libraries(qrmci-pulse-rehearsal PRIVATE qrmci)
+  target_compile_features(qrmci-pulse-rehearsal PRIVATE cxx_std_23)
+  qrmci_enable_warnings(qrmci-pulse-rehearsal)
+endif()
+
 target_include_directories(TestTaskSubmission PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
 # Reuse Submitter's configurable driver fixture without enabling its full test

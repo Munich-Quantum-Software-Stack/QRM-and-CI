@@ -81,6 +81,32 @@ INSTANTIATE_TEST_SUITE_P(
 // ===========================================================================
 // chooseCompilerTarget
 // ===========================================================================
+// GTC27 draft routing has an exact target and format, and is never a gate
+// target.
+TEST(PulseDraftPolicy, RequiresExplicitOfflineCapability) {
+  const std::array pulse = {
+      mqss::CircuitFormat::CIRCUIT_FORMAT_QIRPULSE_DRAFT_V1};
+  const std::array gate = {mqss::CircuitFormat::CIRCUIT_FORMAT_QIRBASESTRING};
+  auto task = makeTask("cudaq-pulse", false);
+  EXPECT_FALSE(canPrepareTaskForBackend(task, pulse));
+  task.set_preferred_qpu("gtc27-iqm-pulse-offline");
+#ifdef MQSS_ENABLE_PULSE
+  EXPECT_TRUE(canPrepareTaskForBackend(task, pulse));
+#else
+  EXPECT_FALSE(canPrepareTaskForBackend(task, pulse));
+#endif
+  EXPECT_FALSE(canPrepareTaskForBackend(task, gate));
+  task.set_no_modify(true);
+  EXPECT_FALSE(canPrepareTaskForBackend(task, pulse));
+  task.set_circuit_file_type("qir-pulse-draft-v1");
+#ifdef MQSS_ENABLE_PULSE
+  EXPECT_TRUE(canPrepareTaskForBackend(task, pulse));
+#endif
+  task.set_circuit_file_type("qirbase");
+  EXPECT_FALSE(canPrepareTaskForBackend(task, pulse));
+  EXPECT_FALSE(chooseCompilerTarget(pulse));
+}
+
 TEST(ChooseCompilerTargetTest, Qasm2WinsWhenPresent) {
   const std::array formats = {
       mqss::CircuitFormat::CIRCUIT_FORMAT_QASM2,
