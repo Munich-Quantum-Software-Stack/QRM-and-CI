@@ -170,6 +170,12 @@ bool BackendWrapper::canRun(const mqss::QuantumTask &task) const {
   if (std::ranges::contains(task.restricted_resource_names(), name)) {
     return false;
   }
+  // An explicitly named pulse job must not fall back to another device.
+  if ((task.circuit_file_type() == "cudaq-pulse" ||
+       task.circuit_file_type() == "qir-pulse-draft-v1") &&
+      task.preferred_qpu() != name) {
+    return false;
+  }
   return canPrepareTaskForBackend(task, supportedCircuitFormats);
 }
 

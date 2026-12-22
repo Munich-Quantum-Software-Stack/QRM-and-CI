@@ -15,6 +15,7 @@
 #include "qrmci/CircuitFormatPolicy.h"
 #include "qrmci/ConstantsMapping.h"
 #include "qrmci/Error.h"
+#include "qrmci/PulseCompilation.h"
 
 #include <atomic>
 #include <chrono>
@@ -130,6 +131,38 @@ chooseBackend(const mqss::QuantumTask &task,
 std::expected<void, Error>
 compileQuantumTask(mqss::QuantumTask &task, const BackendWrapper &backendInfo,
                    mqss::mqssci::MQSSCompiler &compiler) {
+  // Only a configured synthetic backend can use this demonstration contract.
+  // Never apply synthetic calibration parameters to a physical device.
+  if (task.circuit_file_type() == "cudaq-pulse") {
+#ifdef MQSS_ENABLE_PULSE
+    if (task.no_modify() ||
+        backendInfo.getName() != "gtc27-iqm-pulse-offline" ||
+        !backendInfo.canRun(task) || task.circuit_files().empty()) {
+      return std::unexpected(
+          Error{Error::Kind::UnsupportedFormat,
+                "pulse job requires the designated offline backend"});
+    }
+    const mqss::mqssci::PulseReadoutContract contract{7e9, 0.05, 2e-6, true,
+                                                      true};
+    std::vector<std::string> compiled;
+    for (const auto &source : task.circuit_files()) {
+      auto lowered = compilePulseSource(source, contract, 5e9);
+      if (!lowered) {
+        return std::unexpected(Error{Error::Kind::CompilationFailed,
+                                     "draft QIR Pulse lowering failed"});
+      }
+      compiled.push_back(std::move(*lowered));
+    }
+    for (std::size_t index = 0; index < compiled.size(); ++index) {
+      task.set_circuit_files(static_cast<int>(index), compiled[index]);
+    }
+    task.set_circuit_file_type("qir-pulse-draft-v1");
+    return {};
+#else
+    return std::unexpected(
+        Error{Error::Kind::UnsupportedFormat, "pulse compilation disabled"});
+#endif
+  }
   // A task marked no_modify is handed to the device exactly as it arrived.
   if (task.no_modify()) {
     return {};
@@ -257,6 +290,12 @@ std::expected<mqss::QuantumResult, Error> buildQuantumResult(
   quantumResult.set_executed_qpu(task.scheduled_qpu());
   quantumResult.set_execution_status(true);
   quantumResult.set_additional_information("COMPLETED");
+  if (task.circuit_file_type() == "qir-pulse-draft-v1" &&
+      task.scheduled_qpu() == "gtc27-iqm-pulse-offline") {
+    for (const auto &source : task.circuit_files()) {
+      quantumResult.add_executed_circuits(source);
+    }
+  }
   quantumResult.mutable_results()->Reserve(static_cast<int>(histogram.size()));
 
   // One result entry per histogram entry, in order: cardinality validated

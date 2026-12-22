@@ -50,6 +50,11 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 2>
 
 mqss::CircuitFormat
 mapTaskCircuitTypeToCircuitFormat(const std::string &format) noexcept {
+#ifdef MQSS_ENABLE_PULSE
+  if (format == "qir-pulse-draft-v1") {
+    return mqss::CircuitFormat::CIRCUIT_FORMAT_QIRPULSE_DRAFT_V1;
+  }
+#endif
   if (format == "iqmjson") {
     return mqss::CircuitFormat::CIRCUIT_FORMAT_IQMJSON;
   }
@@ -103,6 +108,20 @@ std::expected<void, Error> validateInputFormatIsSupportedCircuitFormat(
 bool canPrepareTaskForBackend(
     const mqss::QuantumTask &task,
     std::span<const mqss::CircuitFormat> backendFormats) {
+  // Explicit pulse submission only; never let a generic gate target win.
+  if (task.circuit_file_type() == "cudaq-pulse" ||
+      task.circuit_file_type() == "qir-pulse-draft-v1") {
+#ifdef MQSS_ENABLE_PULSE
+    return task.preferred_qpu() == "gtc27-iqm-pulse-offline" &&
+           std::ranges::contains(
+               backendFormats,
+               mqss::CircuitFormat::CIRCUIT_FORMAT_QIRPULSE_DRAFT_V1) &&
+           (task.no_modify() ==
+            (task.circuit_file_type() == "qir-pulse-draft-v1"));
+#else
+    return false;
+#endif
+  }
   if (task.no_modify()) {
     const auto directFormat =
         mapTaskCircuitTypeToCircuitFormat(task.circuit_file_type());
